@@ -1,0 +1,47 @@
+import jwt from "jsonwebtoken";
+import User from "../models/User.js";
+
+export const protect = async (req, res, next) => {
+  try {
+    let token;
+
+    // ✅ Check Authorization header format
+    if (
+      req.headers.authorization &&
+      req.headers.authorization.startsWith("Bearer")
+    ) {
+      token = req.headers.authorization.split(" ")[1];
+    }
+
+    if (!token) {
+      console.log("❌ No token provided");
+      return res.status(401).json({ message: "Not authorized, no token" });
+    }
+
+    // ✅ Verify token
+    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+
+    console.log("✅ TOKEN DECODED:", decoded);
+
+    // ✅ Attach user
+    req.user = await User.findById(decoded.id).select("-password");
+
+    if (!req.user) {
+      return res.status(401).json({ message: "User not found" });
+    }
+
+    next();
+  } catch (error) {
+    console.error("❌ AUTH ERROR:", error.message);
+    res.status(401).json({ message: "Not authorized, token failed" });
+  }
+};
+
+export const adminOnly = (req, res, next) => {
+  if (req.user && req.user.role === "admin") {
+    next();
+  } else {
+    console.log("❌ ADMIN ACCESS DENIED");
+    res.status(403).json({ message: "Admin access only" });
+  }
+};
